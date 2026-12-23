@@ -1,0 +1,189 @@
+{
+  "title": "Entrance Monitor",
+  "tagline": "A CCTV system that decides when a parked vehicle blocks a private entrance, and says so.",
+  "summary": "One camera watches a private entrance on a busy street. The system detects vehicles, places each one on the ground in metres, and asks a question a person would ask: can the car parked inside still drive out? When the answer stays \"no\" long enough, it raises an alert through a speaker in real time, or records the episode with a clip when it analyses recorded footage. ",
+  "history": [
+    "The project began in September 2022 as a functional but primitive system, built around bounding-box object detections and polygon intersections to identify vehicles blocking an entrance. Its architecture included a C++ microservice framework, a shared task runner, RabbitMQ for inter-process communication, Docker images, and CI. Although the core functionality worked, experimenting with new ideas required weeks of work, and in later years, I put the project aside to focus on my studies.",
+    "In September 2026 I came back to it with what I had learned from Math and CS, particularly operating systems. The abstractions, the contracts between services and the goals of the project carried over from my initial design. In about a month, sixty commits replaced the transport, moved inference and geometry into shared-memory daemons, recast blockage as a motion-planning question and took the system to production on GCP. Most of the decisions below were made by trying a design, measuring it, and reversing it when something better showed up."
+  ],
+  "facts": [
+    {"label": "Status", "value": "In production on GCP since September 2026"},
+    {"label": "Core", "value": "C++17 services, Python inference and geometry daemons"},
+    {"label": "Infra", "value": "Terraform, Docker, WireGuard, scheduled spot GPU VM"},
+    {"label": "Models", "value": "Yolo11-seg, Depth Anything V2"}
+  ],
+  "kpis": [
+    {"value": "First 100h", "label": "of production footage", "note": "494 recordings over eight days"},
+    {"value": "109", "label": "blockage episodes in those hours", "note": "each with a clip and 3D recreation view"},
+    {"value": "63×", "label": "real time, best archive run", "note": "12.8 h of footage in 12 min on one L4 VM"}
+  ],
+  "problem": {
+    "paragraphs": [
+      "A vehicle parked across a driveway is easy to spot for a person and surprisingly hard to define for a program. A car passing by, a delivery van stopping for twenty seconds, and a car that is near the gate but leaves enough room are all different from a real blockage, and the camera sees all of them from one oblique angle with no depth sensor.",
+      "So the system has to answer a geometric question, not a visual one, and it has to answer it the same way whether it is watching live or catching up on a day of recordings."
+    ],
+    "constraints": [
+      "One fixed camera, oblique view, partial occlusion by other vehicles and trees",
+      "No false alarm for traffic or short stops: a blockage must persist before it counts",
+      "On-prem camera and speaker behind NAT; compute in the cloud",
+      "GPU time billed only while there is something to watch or process"
+    ]
+  },
+  "architecture": {
+    "intro": "Eight services run in one C++ process and talk only through topics on an in-process message bus. The two stages whose algorithms change most, detection and blockage geometry, run in long-lived Python daemons that the C++ side forks and talks to through shared memory.",
+    "notes": [
+      "Services address topics, never transports: the bus is the seam a remote transport would plug into.",
+      "Observer and statistics are broadcast taps. They take nothing from the pipeline and nothing depends on them.",
+      "One JSON configuration with a protobuf schema: defaults live in the schema, unknown fields are startup errors."
+    ]
+  },
+  "deep_dives": [
+    {
+      "title": "Zero-copy IPC to Python daemons",
+      "decision": "Run a long-lived Python daemon per stage and pass frames through shared memory, one mailbox per calling thread.",
+      "why": "Interpreter startup and CUDA initialisation cost 5 to 60 seconds, so the daemons stay alive across requests. Shared memory avoids sending frame payloads through a socket. Each calling thread has its own single-producer, single-consumer mailbox, with two atomics per slot and no shared lock. Ownership is explicit: the caller owns the slot until it publishes a request, and the daemon owns it until it publishes the reply.",
+      "points": [
+        "memfd_create and mmap provide a mapping shared by the C++ process and the Python daemon. Futex doorbells let either side sleep while waiting for work or a reply.",
+        "The mailbox protocol is a small C library linked by C++ and loaded through ctypes by Python, so both sides use the same implementation over the same bytes.",
+        "The detector resizes directly into the shared slot, and the daemon wraps those bytes with NumPy without another CPU-side frame copy. This avoids copying at the IPC boundary; model preprocessing and GPU transfers are separate.",
+        "The daemon controls how it serves pending slots: batching them into a model call, assigning threads, distributing them across worker processes, or serving them round-robin. The geometry stage is GIL-bound: four worker processes achieved 2.5× the throughput of one, while four threads were slower than one."
+      ],
+      "tradeoff": "Offloading work to Python and using processes for GIL-bound geometry adds scheduling and context-switch overhead compared with in-process execution. Shared memory removes payload copies at the process boundary, but does not remove that boundary. It also requires explicit synchronization, slot ownership and recovery when a daemon fails."
+    },
+    {
+      "title": "\"Blocked\" as reachability on a graph",
+      "decision": "Reduce blockage to one question on a graph: can the parked car's pose reach a permitted exit?",
+      "why": "Earlier geometries measured pixel overlap with a polygon, then the free gap across an entrance line. Neither captured whether the whole vehicle could actually manoeuvre through the available space.",
+      "points": [
+        "Discretise position and heading: each vertex represents a vehicle pose (x, y, heading), rather than just a point on the ground.",
+        "An edge represents an allowed motion primitive. The vehicle's entire swept body must clear the obstacles, and the motion must respect its turning-radius constraint.",
+        "Use the parked car's pose as the source and connect permitted exit poses to a common sink. Reachability then asks whether a sequence of feasible moves leads out of the entrance under the modelled street constraints.",
+        "Evaluate uncertain occupied regions twice: once as obstacles and once as free space. If both searches find a route, classify the scene as clear; if both return blocked, classify it as blocked under the planning model. Otherwise, abstain.",
+        "The disruption score measures the reduction in reachable poses relative to the empty-street baseline, capturing lost manoeuvring room even when an exit remains reachable.",
+        "The search runs on small C kernels, which took a frame from about 200 ms to about 12 ms on this site's 10 cm grid. The original NumPy version stays as the reference, and the tests hold the two to bit-identical results."
+      ],
+      "tradeoff": "The verdict depends on estimated obstacle geometry and a discretised motion model. A route demonstrates feasibility within that model; failure to find one can also reflect insufficient search resolution. Uncertain geometry can leave the system unable to decide."
+    },
+    {
+      "title": "Sampling instead of every frame",
+      "decision": "Analyse one frame every 5 seconds instead of all 25 per second.",
+      "why": "The target is persistent entrance blockage, with a 30-second minimum episode duration. Five-second sampling reduces repeated inference while retaining several observations across that threshold. It sacrifices temporal resolution: arrivals, departures and brief manoeuvres can occur between samples.",
+      "points": [
+        "Selecting one frame from every 125 reduces detection and geometry work by 125× relative to analysing every frame. This sampling policy contributes to the measured 37–63× archive throughput on one L4.",
+        "Sampling determines which frames require analysis. Bounded queues and backpressure separately control their delivery: if a stage falls behind during archive processing, upstream stages slow down instead of accumulating an unbounded queue.",
+        "Archive processing preserves every selected sample. Lossless delivery here means no additional dropping after sampling, so load does not change the sequence presented to the decision stage."
+      ],
+      "tradeoff": "Every frame counts: a missing sample creates a larger observation gap than a missing frame at 25 fps. Events shorter than the sampling interval may be missed entirely. Preserving every selected sample requires bounded buffering and backpressure; archive throughput is therefore limited by the slowest stage."
+    },
+    {
+      "title": "One decision, live or archive",
+      "decision": "Decide in the camera's time and never read the clock.",
+      "why": "An archive run decodes recordings in parallel, so frames finish out of order and much faster than they were filmed. Deciding on whatever had arrived would let a few early frames stand in for the whole scene, and could give a different answer on each run. Every decision is therefore a function of the frames alone: what each one showed, and when the camera saw it.",
+      "points": [
+        "A reorder buffer puts verdicts back in camera order and releases each one only when every frame before it is in.",
+        "Every frame yields exactly one verdict. A frame that fails or is dropped says so, which is why a missing verdict can only be late.",
+        "The decision looks at the share of recent time the entrance was seen blocked. It has to stay high for a set time before an alert starts and stay low before it ends, so a passing car changes nothing.",
+        "A frame the geometry cannot decide abstains. It is left out rather than counted as either answer."
+      ],
+      "tradeoff": "One lost verdict would hold up every decision after it. The buffer gives up on a frame once a fixed number of later ones are waiting, and logs it as a defect."
+    }
+  ],
+  "evolution": [
+    {"before": "RabbitMQ between processes", "after": "One process, in-process message bus", "why": "Every service ran on one machine anyway. The broker added a hop and a failure mode; the bus keeps the seam for a remote transport."},
+    {"before": "Hand-mirrored C++ struct and Python struct format", "after": "Protobuf wire contract with a runtime-version handshake", "why": "Hand-kept layouts drifted silently. Protoc catches schema drift; the handshake catches the one drift protoc cannot, a mismatched runtime."},
+    {"before": "Pixel overlap, then free span across a line", "after": "Reachability planning in metres", "why": "Proxies failed on angled and occluded cars. Asking the real question made the edge cases explainable."},
+    {"before": "Threads inside the geometry daemon", "after": "Forked worker processes", "why": "The work is mostly Python and GIL-bound: measured 2.5× with four processes, slower with four threads."},
+    {"before": "Executor returned by every task", "after": "Declared run modes: one-shot, periodic, source loop", "why": "\"Loop forever\" was the invisible default and silently spun a core per long-lived task."},
+    {"before": "One VM for everything", "after": "Spot GPU VM decoupled from a small statistics VM", "why": "The GPU runs only when there is footage to process and stops itself when done; statistics stay browsable without it."},
+    {"before": "Desktop windows: statistics, observer, geometry studio", "after": "Web dashboards", "why": "Native windows tied every tool to a display. In the browser the libraries run headless, the services deploy to a VM with no screen, and the tools reach a remote deployment through a web framework instead of a desktop session."},
+    {"before": "JPEG-encode each frame between stages", "after": "Zero-copy cv::Mat passing", "why": "Each stage paid an encode and a decode and lost quality on every hop. Stages now pass the same Mat in-process, and only the observer's preview is encoded."}
+  ],
+  "results": {
+    "intro": "From the production statistics database, covering the first 100 hours of footage: recorded over eight days and analysed in the cloud in sampled mode.",
+    "stats": [
+      {"value": "3 min 9 s", "label": "median blockage"},
+      {"value": "10 min 34 s", "label": "90th percentile"},
+      {"value": "40 min", "label": "longest blockage"},
+      {"value": "8.4 h", "label": "total time blocked"},
+      {"value": "29", "label": "non-blocking parkings on day 8 scoring above 30"},
+      {"value": "77 / 100", "label": "their mean disruption score"}
+    ],
+    "durations": [
+      {"label": "30–60 s", "count": 11},
+      {"label": "1–2 min", "count": 27},
+      {"label": "2–5 min", "count": 36},
+      {"label": "5–15 min", "count": 30},
+      {"label": "15 min+", "count": 5}
+    ],
+    "hours": [
+      {"label": "09", "count": 1},
+      {"label": "10", "count": 6},
+      {"label": "11", "count": 3},
+      {"label": "12", "count": 7},
+      {"label": "13", "count": 6},
+      {"label": "14", "count": 7},
+      {"label": "15", "count": 6},
+      {"label": "16", "count": 10},
+      {"label": "17", "count": 10},
+      {"label": "18", "count": 19},
+      {"label": "19", "count": 13},
+      {"label": "20", "count": 9},
+      {"label": "21", "count": 11},
+      {"label": "22", "count": 1}
+    ],
+    "days": [
+      {"label": "Day 1", "count": 28},
+      {"label": "Day 2", "count": 19},
+      {"label": "Day 3", "count": 11},
+      {"label": "Day 4", "count": 16},
+      {"label": "Day 5", "count": 12},
+      {"label": "Day 6", "count": 3},
+      {"label": "Day 7", "count": 12},
+      {"label": "Day 8", "count": 8}
+    ],
+    "runs": [
+      {"label": "Run A", "footage": "8.7 h", "wall": "8.6 min", "speedup": 60.6},
+      {"label": "Run B", "footage": "3.7 h", "wall": "4.4 min", "speedup": 51.2},
+      {"label": "Run C", "footage": "12.8 h", "wall": "12.3 min", "speedup": 62.7},
+      {"label": "Run D", "footage": "13.8 h", "wall": "22.1 min", "speedup": 37.5},
+      {"label": "Run E", "footage": "13.8 h", "wall": "18.7 min", "speedup": 44.4},
+      {"label": "Run F", "footage": "13.8 h", "wall": "15.4 min", "speedup": 54}
+    ],
+    "runs_note": "Archive runs on one spot g2-standard-8 VM (NVIDIA L4). Runs D to F re-read the same 34 recordings while tuning the serving shapes."
+  },
+  "stories": [
+    {
+      "title": "A camera behind NAT",
+      "body": "The camera can't be reached from the cloud. An on-prem Android phone runs Termux with mediamtx to restream it and dials out over wireguard, so the cloud reads the stream through the tunnel the phone opened.",
+      "tradeoff": "Every frame takes an extra hop through the hub, where NAT hole punching could have given a direct path."
+    },
+    {
+      "title": "Streaming the alarm",
+      "body": "At first the audio controller streamed the alert to the device as TCP packets, to keep the device as dumb as possible. On a real-time path, packet loss and network trouble made playback unstable. The act is deterministic and the file almost never changes, so the controller now sends the audio once, on first connection, and the device plays it locally. A blockage now sends only a play or stop event."
+    },
+    {
+      "title": "The archive run that reached 28 GB",
+      "body": "Archive runs must be lossless, or the same footage gives different episodes. Under lossless delivery a publisher has to wait for room, but the detector published from the shared pool, which must never block, so the blockage queue grew without limit to 28 GB. Now every stage that publishes into a held queue gets its own blocking-capable pool. Back-pressure travels one stage at a time back to the file source, every queue is bounded, and an archive configuration with a lossy stage is refused at load.",
+      "tradeoff": "More threads per stage, and archive speed is set by the slowest stage."
+    }
+  ],
+  "roadmap": [
+    {
+      "title": "A cheap gate before the detector",
+      "body": "Something like a Bloom filter for frames: it answers \"is this frame worth inspecting?\". False positives are fine; false negatives are not allowed. It doesn't need YOLO's accuracy, or to find objects at all.",
+      "points": [
+        "Compare the frame against an expected empty-entrance state as a function of time, f(t), adapting as sunlight shifts the pixels through the day.",
+        "Use adaptive thresholding, then inspect only the enclosed polygon of the entrance.",
+        "Use the planar ground: the entrance is z = 0, so trigger on anything that doesn't match the ground plane."
+      ]
+    },
+    {
+      "title": "Headings from semantics, not cuboid estimation",
+      "body": "The current chain is segmentation, then depth, then a cuboid fit. The detector already knows which side of a vehicle it sees (front, rear or side), so those cues can set the heading directly, the way a human would, instead of searching for it and predicting it."
+    },
+    {
+      "title": "A direct path for the camera",
+      "body": "Try NAT hole punching between the phone and the VM, falling back to the WireGuard hub, to remove the extra hop described in \"A camera behind NAT\"."
+    }
+  ]
+}

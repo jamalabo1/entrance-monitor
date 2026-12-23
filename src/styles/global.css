@@ -1,0 +1,899 @@
+/* Design tokens */
+:root {
+    --ink: #0f1d33;
+    --ink-2: #1d2c45;
+    --body: #313f57;
+    --muted: #586883;
+    --faint: #8593a8;
+    --paper: #ffffff;
+    --surface: #f5f7fb;
+    --line: #dbe1ec;
+    --line-strong: #c3ccdb;
+    --accent: #4338ca;
+    --accent-2: #5b50e0;
+    --accent-wash: #eef0fc;
+    --alert: #c2410c;
+    --font-sans: "Aptos", "Helvetica Neue", "Segoe UI", Arial, sans-serif;
+    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+
+/* Reset */
+*,
+::before,
+::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid;
+}
+
+html {
+    background: #e7ecf2;
+    color: var(--body);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3 {
+    font-size: inherit;
+    font-weight: inherit;
+}
+
+ol,
+ul {
+    list-style: none;
+}
+
+svg {
+    display: block;
+    vertical-align: middle;
+}
+
+button {
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+
+small {
+    font-size: 80%;
+}
+
+b,
+strong {
+    font-weight: bolder;
+}
+
+/* Page */
+.cs-document {
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 64px;
+}
+
+.cs-sheet {
+    width: 100%;
+    max-width: 880px;
+    padding: 40px 48px 48px;
+    background: var(--paper);
+    border-radius: 6px;
+    box-shadow: 0 24px 70px rgba(16, 34, 63, .12);
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.cs-hero {
+    margin-top: 28px;
+    padding-bottom: 24px;
+    border-bottom: 2.5px solid var(--ink);
+}
+
+.cs-hero .micro-label {
+    color: var(--accent);
+    font: 700 11px/1 var(--font-mono);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.cs-hero h1 {
+    margin: 10px 0 0;
+    color: var(--ink);
+    font-size: 40px;
+    font-weight: 800;
+    letter-spacing: -.03em;
+    line-height: 1.05;
+}
+
+.cs-tagline {
+    margin: 10px 0 0;
+    color: var(--accent);
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+.cs-lead {
+    margin: 16px 0 0;
+    color: var(--ink-2);
+    font-size: 16px;
+}
+
+.cs-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 32px;
+    margin: 22px 0 0;
+}
+
+.cs-facts dt {
+    color: var(--muted);
+    font: 700 11px/1.4 var(--font-mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.cs-facts dd {
+    margin: 2px 0 0;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.cs-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 24px;
+}
+
+.cs-kpi {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border-top: 3px solid var(--accent);
+    border-radius: 4px;
+}
+
+.cs-kpi strong {
+    color: var(--ink);
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.1;
+}
+
+.cs-kpi span {
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+}
+
+.cs-kpi small {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+.cs-section {
+    margin-top: 44px;
+}
+
+.cs-section .section-heading {
+    margin-bottom: 14px;
+}
+
+.cs-section .section-heading h2 {
+    color: var(--ink);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    line-height: 1.25;
+}
+
+.cs-text {
+    margin: 0 0 12px;
+    color: var(--body);
+}
+
+.cs-small {
+    font-size: 13.5px;
+}
+
+.cs-constraints,
+.cs-notes,
+.cs-dive-points {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cs-constraints li,
+.cs-notes li,
+.cs-dive-points li {
+    padding-left: 18px;
+    color: var(--body);
+}
+
+.cs-constraints li::before,
+.cs-notes li::before,
+.cs-dive-points li::before {
+    display: inline-block;
+    width: 18px;
+    margin-left: -18px;
+    color: var(--accent);
+    font-weight: 800;
+    content: "›";
+}
+
+/* Figures */
+.cs-figure,
+.cs-chart {
+    margin: 18px 0;
+}
+
+.cs-figure svg,
+.cs-chart svg {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+.cs-figure figcaption,
+.cs-chart figcaption {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.cs-region {
+    fill: var(--surface);
+    stroke: var(--line);
+}
+
+.cs-region-label {
+    fill: var(--muted);
+    font: 700 10px var(--font-mono);
+    letter-spacing: .08em;
+}
+
+.cs-tunnel {
+    fill: var(--accent-wash);
+    stroke: var(--accent);
+    stroke-dasharray: 4 3;
+}
+
+.cs-tunnel-label {
+    fill: var(--accent);
+    font: 700 11px var(--font-sans);
+}
+
+.cs-node rect {
+    fill: var(--paper);
+    stroke: var(--ink-2);
+    stroke-width: 1.4;
+}
+
+.cs-node-daemon rect {
+    fill: var(--accent-wash);
+    stroke: var(--accent);
+}
+
+.cs-node-tap rect {
+    stroke: var(--line-strong);
+    stroke-dasharray: 4 3;
+}
+
+.cs-node-device rect {
+    fill: var(--ink);
+    stroke: var(--ink);
+}
+
+.cs-node-title {
+    fill: var(--ink);
+    font: 700 12.5px var(--font-sans);
+}
+
+.cs-node-device .cs-node-title {
+    fill: var(--paper);
+}
+
+.cs-node-sub {
+    fill: var(--muted);
+    font: 500 10.5px var(--font-mono);
+}
+
+.cs-node-device .cs-node-sub {
+    fill: var(--paper);
+    opacity: .75;
+}
+
+.cs-link {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.6;
+}
+
+.cs-link-shm {
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+.cs-link-tap {
+    stroke: var(--line-strong);
+    stroke-dasharray: 4 3;
+}
+
+.cs-bus {
+    stroke: var(--accent);
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.cs-arrowhead {
+    fill: var(--ink-2);
+}
+
+.cs-tap-dot {
+    fill: var(--paper);
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+.cs-link-label {
+    fill: var(--muted);
+    font: 600 10.5px var(--font-mono);
+}
+
+.cs-figure-plan {
+    max-width: 620px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.cs-plan-street {
+    fill: #eef1f6;
+}
+
+.cs-plan-grid {
+    stroke: var(--line);
+    stroke-width: .75;
+}
+
+.cs-plan-boundary {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.5;
+}
+
+.cs-plan-math {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.cs-plan-axis {
+    fill: var(--muted);
+    font: 500 9px var(--font-mono);
+}
+
+.cs-plan-exit {
+    fill: var(--accent-wash);
+}
+
+.cs-plan-label {
+    fill: var(--muted);
+    font: 700 10px var(--font-mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.cs-plan-note {
+    fill: var(--ink-2);
+    font: 500 10px var(--font-sans);
+}
+
+.cs-plan-ego {
+    fill: var(--accent-wash);
+    stroke: var(--accent);
+    stroke-width: 1.5;
+}
+
+.cs-plan-sweep {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 30;
+    stroke-linecap: round;
+    opacity: .12;
+}
+
+.cs-plan-route {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    stroke-dasharray: 6 4;
+}
+
+.cs-route-arrowhead {
+    fill: var(--accent);
+}
+
+.cs-plan-unknown {
+    fill: url(#cs-hatch);
+    stroke: var(--ink-2);
+    stroke-dasharray: 3 3;
+}
+
+.cs-hatch-line {
+    stroke: var(--muted);
+    stroke-width: 1.4;
+}
+
+/* Graph on the plan: lattice vertices, the moves out of the source, cut edges, source and sink */
+.cs-plan-vertex {
+    fill: var(--faint);
+}
+
+.cs-plan-vertex-exit {
+    fill: var(--accent-2);
+}
+
+.cs-plan-vertex-move {
+    fill: var(--accent-2);
+}
+
+.cs-plan-move {
+    fill: none;
+    stroke: var(--accent-2);
+    stroke-width: 1.5;
+}
+
+.cs-plan-cut {
+    stroke: var(--alert);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+
+.cs-plan-cross {
+    fill: none;
+    stroke: var(--alert);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.cs-plan-ghost {
+    fill: none;
+    stroke: var(--faint);
+    stroke-width: 1.2;
+    stroke-dasharray: 3 4;
+}
+
+.cs-plan-note-alert {
+    fill: var(--alert);
+    font-weight: 700;
+}
+
+.cs-plan-known-line {
+    stroke: var(--ink);
+    stroke-width: 4;
+    stroke-linecap: round;
+}
+
+.cs-plan-heading {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+}
+
+.cs-plan-inset {
+    fill: var(--paper);
+    stroke: var(--line-strong);
+}
+
+.cs-plan-span {
+    fill: none;
+    stroke: var(--ink-2);
+    stroke-width: 1.2;
+}
+
+.cs-plan-flow {
+    stroke: var(--faint);
+    stroke-width: 1.5;
+}
+
+.cs-plan-flow-head {
+    fill: var(--faint);
+}
+
+.cs-plan-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 10px;
+}
+
+.cs-plan-tab {
+    padding: 5px 12px;
+    color: var(--muted);
+    background: var(--paper);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    font: 600 12.5px var(--font-sans);
+    cursor: pointer;
+}
+
+.cs-plan-tab[aria-selected="true"] {
+    color: var(--paper);
+    background: var(--accent);
+    border-color: var(--accent);
+}
+
+.cs-plan-tab-index {
+    font-family: var(--font-mono);
+    opacity: .75;
+}
+
+.cs-plan-verdict {
+    margin-left: auto;
+    padding: 3px 10px;
+    border-radius: 4px;
+    font: 700 11px var(--font-mono);
+    letter-spacing: .06em;
+    text-transform: uppercase;
+}
+
+.cs-plan-verdict.is-blocked {
+    color: var(--alert);
+    background: #fdf0e9;
+}
+
+.cs-plan-verdict.is-clear {
+    color: var(--accent);
+    background: var(--accent-wash);
+}
+
+.cs-plan-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.cs-plan-legend li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.cs-plan-legend .cs-plan-swatch {
+    flex: none;
+    width: 20px;
+    height: 12px;
+}
+
+.cs-plan-sink-edge {
+    fill: none;
+    stroke: var(--accent-2);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+    opacity: .7;
+}
+
+.cs-plan-terminal {
+    fill: var(--paper);
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+/* Charts: one series each, accent hue; the peak carries the darker step */
+.cs-axis {
+    stroke: var(--line-strong);
+    stroke-width: 1;
+}
+
+.cs-mark {
+    fill: var(--accent-2);
+    opacity: .78;
+}
+
+.cs-mark-peak {
+    fill: var(--accent);
+    opacity: 1;
+}
+
+.cs-hit {
+    fill: transparent;
+}
+
+.cs-bar:hover .cs-mark {
+    opacity: 1;
+}
+
+.cs-value {
+    fill: var(--ink-2);
+    font: 700 11px var(--font-sans);
+    opacity: 0;
+}
+
+.cs-value-peak,
+.cs-bar:hover .cs-value {
+    opacity: 1;
+}
+
+.cs-tick {
+    fill: var(--muted);
+    font: 500 10.5px var(--font-sans);
+}
+
+.cs-chart-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 28px;
+}
+
+.cs-barlist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cs-barlist li {
+    display: grid;
+    grid-template-columns: 92px 1fr 104px;
+    gap: 12px;
+    align-items: center;
+}
+
+.cs-barlist-label {
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.cs-barlist-track {
+    height: 12px;
+    background: var(--surface);
+    border-radius: 0 4px 4px 0;
+}
+
+.cs-barlist-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 0 4px 4px 0;
+}
+
+.cs-barlist-value {
+    display: flex;
+    flex-direction: column;
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.cs-barlist-value small {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* Deep dives */
+.cs-dives {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.cs-dive {
+    padding: 22px 24px;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--accent);
+    border-radius: 4px;
+}
+
+.cs-dive h3,
+.cs-stories h3 {
+    margin: 0 0 10px;
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -.01em;
+    line-height: 1.25;
+}
+
+.cs-dive p {
+    margin: 0 0 8px;
+}
+
+.cs-dive b {
+    color: var(--accent);
+    font-weight: 800;
+}
+
+.cs-dive-decision {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.cs-dive-points {
+    margin-bottom: 12px;
+}
+
+.cs-dive-tradeoff {
+    padding: 10px 14px;
+    background: var(--surface);
+    border-radius: 4px;
+    font-size: 14px;
+}
+
+/* Design evolution */
+.cs-evolution {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.cs-evolution li {
+    padding: 14px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.cs-evolution li:last-child {
+    border-bottom: 0;
+}
+
+.cs-evolution-change {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    font-weight: 700;
+}
+
+.cs-before {
+    color: var(--muted);
+    text-decoration: line-through;
+    text-decoration-color: var(--line-strong);
+}
+
+.cs-arrow {
+    color: var(--accent);
+}
+
+.cs-after {
+    color: var(--ink);
+}
+
+.cs-evolution p {
+    margin: 4px 0 0;
+    color: var(--body);
+    font-size: 14px;
+}
+
+.cs-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    margin: 16px 0 8px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.cs-stats div {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px;
+    background: var(--paper);
+}
+
+.cs-stats strong {
+    color: var(--ink);
+    font-size: 20px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.cs-stats span {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+
+.cs-stories {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 20px;
+}
+
+.cs-stories h3 {
+    font-size: 15px;
+}
+
+.cs-stories p {
+    margin: 0;
+    font-size: 14px;
+}
+
+.cs-stories .cs-story-tradeoff {
+    margin-top: 10px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-radius: 4px;
+}
+
+.cs-story-tradeoff b {
+    color: var(--accent);
+    font-weight: 800;
+}
+
+@media screen and (max-width: 760px) {
+    .cs-document {
+        padding: 0;
+    }
+
+    .cs-sheet {
+        padding: 24px 16px 32px;
+        border-radius: 0;
+    }
+
+    .cs-hero h1 {
+        font-size: 32px;
+    }
+
+    .cs-facts,
+    .cs-chart-grid,
+    .cs-stories {
+        grid-template-columns: 1fr;
+    }
+
+    .cs-kpis {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cs-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .cs-dive {
+        padding: 18px 16px;
+    }
+
+    /* The diagram scrolls inside its frame rather than shrinking past legibility */
+    .cs-figure-arch {
+        overflow-x: auto;
+    }
+
+    .cs-figure-arch svg {
+        min-width: 640px;
+    }
+
+    .cs-figure-arch figcaption {
+        position: sticky;
+        left: 0;
+        max-width: calc(100vw - 32px);
+    }
+
+    .cs-barlist li {
+        grid-template-columns: 76px 1fr 88px;
+        gap: 8px;
+    }
+}
